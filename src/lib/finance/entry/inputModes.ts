@@ -36,7 +36,9 @@ export function parseManualUnitPrice(raw: string, currency: EntryAmountCurrency)
   if (dot >= 0 && comma >= 0) {
     // El último separador es el decimal y el otro agrupa miles.
     const decimal = dot > comma ? '.' : ',';
-    normalized = clean.replace(decimal === '.' ? /,/g : /\./g, '').replace(decimal === ',' ? ',' : '', '.');
+    normalized = decimal === '.'
+      ? clean.replace(/,/g, '')
+      : clean.replace(/\./g, '').replace(',', '.');
   } else if (comma >= 0) {
     normalized = currency === 'USD' && /^\d{1,3}(,\d{3})+$/.test(clean)
       ? clean.replace(/,/g, '')
