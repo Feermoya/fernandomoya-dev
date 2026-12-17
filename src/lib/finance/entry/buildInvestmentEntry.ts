@@ -8,6 +8,7 @@ import {
   amountFromUnits,
   normalizeAmountCurrency,
   parsePositiveNumber,
+  parseManualUnitPrice,
   unitsFromAmount,
   type EntryAmountCurrency,
   type EntryInputMode,
@@ -92,7 +93,9 @@ export async function buildInvestmentEntry(
   const quoteTicker = ticker && isCrypto ? `${ticker}-USD` : ticker;
   const manualRaw = input.mode === 'units' ? input.manualUnitPriceRaw?.trim() : undefined;
   const hasManualPrice = Boolean(manualRaw);
-  const manualPrice = hasManualPrice ? parsePositiveNumber(manualRaw!) : null;
+  const manualPrice = hasManualPrice
+    ? parseManualUnitPrice(manualRaw!, normalizeAmountCurrency(input.manualPriceCurrency))
+    : null;
   if (hasManualPrice && manualPrice == null) {
     return { ok: false, error: 'Ingresá un precio por nominal válido.' };
   }

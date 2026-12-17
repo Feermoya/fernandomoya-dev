@@ -221,3 +221,17 @@ describe('manual purchase price for CEDEARs', () => {
     expect(result).toMatchObject({ok:false});
   });
 });
+
+describe('locale-aware manually entered purchase prices', () => {
+  it('recognizes Argentine thousands without shrinking a CEDEAR unit price', async () => {
+    const result = await buildInvestmentEntry({
+      mode: 'units', unitsRaw:'22', amountRaw:'', manualUnitPriceRaw:'4.760',
+      manualPriceCurrency:'ARS', month:'2026-12',asset:'CEDEAR',
+      platform:'Balanz',category:'MSTR',note:'',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entry.amount).toBe(104720);
+    expect(result.entry.buyPrice).toBe(4760);
+  });
+});

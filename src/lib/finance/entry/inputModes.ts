@@ -22,6 +22,31 @@ export function parsePositiveNumber(raw: string): number | null {
   return n;
 }
 
+/**
+ * Precio por nominal con separadores argentinos de miles opcionales.
+ * ARS "4.760" equivale a 4760; USD "153.75" conserva sus decimales.
+ * Nunca convertir monedas ni inferir una cotización.
+ */
+export function parseManualUnitPrice(raw: string, currency: EntryAmountCurrency): number | null {
+  const clean = String(raw).trim().replace(/\s/g, '');
+  if (!/^[0-9.,]+$/.test(clean)) return null;
+  let normalized = clean;
+  const dot = clean.lastIndexOf('.');
+  const comma = clean.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) {
+    // El último separador es el decimal y el otro agrupa miles.
+    const decimal = dot > comma ? '.' : ',';
+    normalized = clean.replace(decimal === '.' ? /,/g : /\./g, '').replace(decimal === ',' ? ',' : '', '.');
+  } else if (comma >= 0) {
+    normalized = currency === 'USD' && /^\d{1,3}(,\d{3})+$/.test(clean)
+      ? clean.replace(/,/g, '')
+      : clean.replace(',', '.');
+  } else if (dot >= 0 && currency === 'ARS' && /^\d{1,3}(\.\d{3})+$/.test(clean)) {
+    normalized = clean.replace(/\./g, '');
+  }
+  return parsePositiveNumber(normalized);
+}
+
 /** Monto a partir de nominales × precio. */
 export function amountFromUnits(
   units: number,

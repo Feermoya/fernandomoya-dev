@@ -7,6 +7,7 @@ export {
   formatUnits,
   normalizeAmountCurrency,
   parsePositiveNumber,
+  parseManualUnitPrice,
   unitsFromAmount,
 } from '@/lib/finance/entry/inputModes';
 export {

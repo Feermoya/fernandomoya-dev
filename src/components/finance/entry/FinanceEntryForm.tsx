@@ -9,6 +9,7 @@ import {
   fetchTickerPriceForEntry,
   formatUnits,
   parsePositiveNumber,
+  parseManualUnitPrice,
   QUICK_AMOUNT_OPTIONS_USD,
   QUICK_UNIT_OPTIONS,
   type EntryAmountCurrency,
@@ -148,7 +149,9 @@ export function FinanceEntryForm({
   const hiddenPendingCount = Math.max(0, pendingLabels.length - MAX_PENDING_CHIPS);
 
   const unitsNum = parsePositiveNumber(units);
-  const manualPrice = useManualPrice && !isCrypto ? parsePositiveNumber(manualUnitPrice) : null;
+  const manualPrice = useManualPrice && !isCrypto
+    ? parseManualUnitPrice(manualUnitPrice, manualPriceCurrency)
+    : null;
   const activeUnitPrice = useManualPrice && !isCrypto ? manualPrice : livePrice?.price;
   const priceCurrency = useManualPrice && !isCrypto
     ? manualPriceCurrency
