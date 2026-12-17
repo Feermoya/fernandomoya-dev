@@ -110,16 +110,12 @@ describe('buildInvestmentEntry', () => {
       amountRaw: '',
       unitsRaw: '2',
       month: '2026-07',
-      asset: '',
+      asset: 'CEDEAR',
       platform: 'Balanz',
       category: 'AAPL',
       note: '',
-      cachedPrice: price({
-        ticker: 'AAPL',
-        price: 150.25,
-        currency: 'USD',
-        exchange: 'NASDAQ',
-      }),
+      manualUnitPriceRaw: '150.25',
+      manualPriceCurrency: 'USD',
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -233,5 +229,39 @@ describe('locale-aware manually entered purchase prices', () => {
     if (!result.ok) return;
     expect(result.entry.amount).toBe(104720);
     expect(result.entry.buyPrice).toBe(4760);
+  });
+});
+
+describe('MSTR 17/12/2026 receipt regression', () => {
+  it('22 local certificates x ARS 4,997.50 = ARS 109,945', async () => {
+    const result=await buildInvestmentEntry({
+      mode:'units',amountRaw:'',unitsRaw:'22',month:'2026-12',
+      asset:'CEDEAR',platform:'Balanz',category:'MSTR',note:'',
+      cachedPrice:price({
+        ticker:'MSTR',price:4997.5,currency:'ARS',exchange:'BCBA',source:'yahoo-finance',
+      }),
+    });
+    expect(result.ok).toBe(true);
+    if(!result.ok)return;
+    expect(result.entry).toMatchObject({
+      ticker:'MSTR',asset:'CEDEAR',amount:109945,amountCurrency:'ARS',
+      buyPrice:4997.5,buyCurrency:'ARS',estimatedUnits:22,
+      buySnapshot:{exchange:'BCBA',source:'yahoo-finance'},
+    });
+  });
+
+  it('does not accept a stale US stock quote for local MSTR nominales', async () => {
+    const original=globalThis.fetch;
+    try {
+      globalThis.fetch=async()=>new Response(JSON.stringify({
+        ok:false,prices:{},fetchedAt:new Date().toISOString(),
+      }),{status:200});
+      const result=await buildInvestmentEntry({
+        mode:'units',amountRaw:'',unitsRaw:'22',month:'2026-12',
+        asset:'CEDEAR',platform:'Balanz',category:'MSTR',note:'',
+        cachedPrice:price({ticker:'MSTR',price:57.125,currency:'USD',exchange:'NASDAQ',source:'yahoo-finance'}),
+      });
+      expect(result).toMatchObject({ok:false});
+    } finally {globalThis.fetch=original;}
   });
 });
