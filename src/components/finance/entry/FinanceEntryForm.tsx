@@ -44,7 +44,7 @@ const ASSET_OPTIONS: { value: FinanceAsset; label: string }[] = [
   { value: 'USD', label: 'Dólar MEP / USD' },
   { value: 'BTC', label: 'Bitcoin (BTC)' },
   { value: 'CRYPTO', label: 'Criptomoneda (Binance)' },
-  { value: 'CEDEAR', label: 'Acciones / CEDEARs' },
+  { value: 'CEDEAR', label: 'CEDEARs · Argentina' },
   { value: 'ETF', label: 'ETF' },
   { value: 'EMERGENCY_FUND', label: 'Fondo emergencia' },
   { value: 'PROJECT', label: 'Proyecto' },
@@ -368,17 +368,17 @@ export function FinanceEntryForm({
         ) : (
           <>
             <label className="mt-3 flex flex-col gap-1.5">
-              <span className="finance-label">Ticker / etiqueta</span>
+              <span className="finance-label">{isCrypto ? 'Criptomoneda' : 'Ticker del CEDEAR argentino'}</span>
               <input
                 className="finance-input-mobile min-h-[44px] rounded-xl px-3 py-2 text-sm font-semibold uppercase"
-                placeholder={isCrypto ? 'Ej. ETH, BTC, BNB' : 'Ej. MELI, TSLA, GGAL'}
+                placeholder={isCrypto ? 'Ej. ETH, BTC, BNB' : 'Ej. MSTR, NVDA, AAPL'}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 readOnly={isCrypto}
                 required
               />
               <p className="text-[10px] font-medium leading-snug text-slate-500">
-                {isCrypto ? 'Cantidad de cripto × precio Spot en USDT, tomado como referencia USD.' : 'El monto se calcula en la moneda del precio (ARS o USD).'}
+                {isCrypto ? 'Cantidad de cripto × precio Spot en USDT, tomado como referencia USD.' : 'Cotización del CEDEAR en BYMA (pesos). Si compraste en USD, ingresá el precio del comprobante.'}
               </p>
             </label>
 
@@ -416,7 +416,7 @@ export function FinanceEntryForm({
                 setManualPriceCurrency('ARS');
               }} disabled={submitting}
                 className="mt-2 min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 text-left text-xs font-bold text-blue-800 hover:bg-blue-100">
-                {useManualPrice ? 'Usar cotización automática' : 'Ingresar precio real por nominal (ARS o USD)'}
+                {useManualPrice ? 'Volver a cotización de BYMA (ARS)' : 'Ingresar precio de compra por nominal (ARS o USD)'}
               </button>
             ) : null}
 
@@ -459,11 +459,11 @@ export function FinanceEntryForm({
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-slate-700">
                       {tickerHint} · {formatFinancePrice(livePrice.price, livePrice.currency ?? 'ARS')}
-                      {' '}({livePrice.currency === 'ARS' ? 'CEDEAR / BCBA' : 'acción o ETF en USD'})
+                      {' '}({isCrypto ? 'Binance' : 'CEDEAR · BYMA'})
                     </p>
-                    {livePrice.currency === 'USD' && !isCrypto ? (
-                      <p className="text-[11px] font-medium leading-relaxed text-amber-800">
-                        Si compraste el CEDEAR en pesos, ingresá el precio por nominal de tu comprobante.
+                    {!isCrypto ? (
+                      <p className="text-[11px] font-medium leading-relaxed text-slate-500">
+                        Precio argentino de referencia. Podés usar el de tu comprobante para registrar la compra exacta.
                       </p>
                     ) : null}
                     {previewAmount != null ? (

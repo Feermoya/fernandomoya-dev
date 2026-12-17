@@ -114,10 +114,19 @@ export async function buildInvestmentEntry(
       input.cachedPrice.ticker.replace(/-USD$/, '') === ticker
       ? input.cachedPrice : undefined;
 
+  // Una cotización estadounidense guardada en caché no representa al CEDEAR.
+  if (!isCrypto && !hasManualPrice && input.mode === 'units' &&
+      priceRow && (priceRow.currency !== 'ARS' || priceRow.exchange !== 'BCBA')) {
+    priceRow = undefined;
+  }
   if (ticker && !priceRow) {
     const result = await fetchFinancePrices([quoteTicker!]);
     const row = result.prices[quoteTicker!];
-    if (row && row.price > 0) priceRow = row;
+    if (row && row.price > 0 &&
+        (isCrypto || input.mode !== 'units' ||
+          (row.currency === 'ARS' && row.exchange === 'BCBA'))) {
+      priceRow = row;
+    }
   }
 
   if (input.mode === 'units') {
@@ -128,13 +137,13 @@ export async function buildInvestmentEntry(
     if (!ticker) {
       return {
         ok: false,
-        error: 'Para cargar por nominales, poné el ticker en Etiqueta (ej. MELI, TSLA).',
+        error: 'Para cargar nominales, indicá el ticker del CEDEAR (ej. MSTR, NVDA).',
       };
     }
     if (!priceRow || !(priceRow.price > 0)) {
       return {
         ok: false,
-        error: `No pudimos obtener el precio de ${ticker}. Probá por monto o actualizá el ticker.`,
+        error: `No conseguimos la cotización argentina de ${ticker}. Ingresá el precio por nominal de tu comprobante.`,
       };
     }
     const currency = normalizeAmountCurrency(priceRow.currency);
