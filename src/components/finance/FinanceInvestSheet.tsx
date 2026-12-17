@@ -34,6 +34,9 @@ export function FinanceInvestSheet({
     onClose();
   }, [dirty, onClose]);
 
+  // Foco inicial y scroll-lock únicamente al abrir el modal.
+  // Antes este efecto dependía de "dirty": cada tecla ejecutaba focus() en
+  // el botón cerrar, quitando el cursor del ticker o los nominales en mobile.
   useEffect(() => {
     if (!open) {
       setDirty(false);
@@ -42,15 +45,18 @@ export function FinanceInvestSheet({
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
 
+  // La lógica de Escape sí se actualiza cuando cambia "dirty".
+  // No debe volver a enfocar ningún elemento durante la escritura.
+  useEffect(() => {
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [open, requestClose]);
 
   if (!open) return null;

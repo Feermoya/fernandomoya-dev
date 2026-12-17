@@ -58,7 +58,11 @@ async function fetchGoogleBcbaPrice(ticker: string, fetchedAt: string): Promise<
   const url = buildGoogleFinanceUrl(ticker, 'BCBA');
 
   try {
-    const res = await fetch(url, { headers: FETCH_HEADERS, redirect: 'follow' });
+    const res = await fetch(url, {
+      headers: FETCH_HEADERS,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(6500),
+    });
     if (!res.ok) {
       return missingPrice(ticker, 'BCBA', url, fetchedAt, `HTTP ${res.status}`);
     }
@@ -94,30 +98,35 @@ async function fetchGoogleBcbaPrice(ticker: string, fetchedAt: string): Promise<
   }
 }
 
-async function fetchYahooCryptoPrice(ticker: string, fetchedAt: string): Promise<FinancePrice> {
+async function fetchYahooMarketPrice(ticker: string, fetchedAt: string): Promise<FinancePrice> {
   const url = buildYahooFinanceQuoteUrl(ticker);
   const chartUrl = buildYahooChartUrl(ticker);
 
   try {
-    const res = await fetch(chartUrl, {
-      headers: {
-        ...FETCH_HEADERS,
-        Accept: 'application/json',
-        Referer: url,
-      },
-      redirect: 'follow',
-    });
-
-    if (!res.ok) {
-      return missingPrice(ticker, 'USD', url, fetchedAt, `HTTP ${res.status}`, 'USD');
+    // Yahoo puede rechazar temporalmente query1 (429). Probamos query2 si falla.
+    let parsed: ReturnType<typeof parseYahooChartPrice> = null;
+    for (const endpoint of [chartUrl, buildYahooChartUrl(ticker, 'query2')]) {
+      try {
+        const res = await fetch(endpoint, {
+          headers: { ...FETCH_HEADERS, Accept: 'application/json', Referer: url },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) continue;
+        parsed = parseYahooChartPrice((await res.json()) as unknown);
+        if (parsed) break;
+      } catch {
+        // Permitir la segunda fuente sin bloquear el formulario.
+      }
     }
-
-    const payload = (await res.json()) as unknown;
-    const parsed = parseYahooChartPrice(payload);
+    if (!parsed) return missingPrice(ticker, 'USD', url, fetchedAt, 'Cotización no disponible', 'USD');
 
     let logoUrl: string | undefined;
     try {
-      const htmlRes = await fetch(url, { headers: FETCH_HEADERS, redirect: 'follow' });
+      const htmlRes = await fetch(url, {
+        headers: FETCH_HEADERS, redirect: 'follow',
+        signal: AbortSignal.timeout(1300),
+      });
       if (htmlRes.ok) {
         const html = await htmlRes.text();
         logoUrl = parseYahooFinanceLogoUrl(html) ?? undefined;
@@ -157,12 +166,12 @@ async function fetchYahooCryptoPrice(ticker: string, fetchedAt: string): Promise
 async function fetchTickerPrice(ticker: string, fetchedAt: string): Promise<FinancePrice> {
   if (isCryptoTicker(ticker)) {
     return (await fetchBinanceCryptoPrice(ticker, fetchedAt))
-      ?? fetchYahooCryptoPrice(ticker, fetchedAt);
+      ?? fetchYahooMarketPrice(ticker, fetchedAt);
   }
   const bcba = await fetchGoogleBcbaPrice(ticker, fetchedAt);
   if (bcba.price > 0 && bcba.source !== 'missing') return bcba;
   // Fallback Yahoo (acciones/ETFs USD u otros no listados en BCBA).
-  const yahoo = await fetchYahooCryptoPrice(ticker, fetchedAt);
+  const yahoo = await fetchYahooMarketPrice(ticker, fetchedAt);
   if (yahoo.price > 0 && yahoo.source !== 'missing') return yahoo;
   return bcba.error ? bcba : yahoo;
 }

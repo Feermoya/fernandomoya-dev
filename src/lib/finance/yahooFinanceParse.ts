@@ -1,12 +1,15 @@
-import { buildYahooFinanceQuoteUrl, toYahooCryptoSymbol } from './tickerPricing';
+import { buildYahooFinanceQuoteUrl, toYahooMarketSymbol } from './tickerPricing';
 
 export { buildYahooFinanceQuoteUrl };
 
 const YAHOO_CHART_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
-export function buildYahooChartUrl(ticker: string): string {
-  const sym = toYahooCryptoSymbol(ticker);
-  return `${YAHOO_CHART_BASE}/${encodeURIComponent(sym)}?interval=1d&range=1d`;
+export function buildYahooChartUrl(ticker: string, host: 'query1' | 'query2' = 'query1'): string {
+  const sym = toYahooMarketSymbol(ticker);
+  const base = host === 'query2'
+    ? 'https://query2.finance.yahoo.com/v8/finance/chart'
+    : YAHOO_CHART_BASE;
+  return `${base}/${encodeURIComponent(sym)}?interval=1d&range=1d`;
 }
 
 type YahooChartMeta = {

@@ -49,8 +49,17 @@ export function toYahooCryptoSymbol(ticker: string): string {
   return `${t}-USD`;
 }
 
+/** Acciones y CEDEARs no llevan -USD. Para cripto, mantener par USD. */
+export function toYahooMarketSymbol(ticker: string): string {
+  const sym = ticker.trim().toUpperCase();
+  if (!sym) return '';
+  if (isCryptoTicker(sym)) return toYahooCryptoSymbol(sym);
+  // Yahoo usa BRK-B para acciones clase B, no BRK.B.
+  return sym.replace(/\./g, '-');
+}
+
 export function buildYahooFinanceQuoteUrl(ticker: string): string {
-  const sym = toYahooCryptoSymbol(ticker);
+  const sym = toYahooMarketSymbol(ticker);
   return `https://es.finance.yahoo.com/quote/${encodeURIComponent(sym)}/`;
 }
 
