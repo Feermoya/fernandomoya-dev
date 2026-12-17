@@ -181,3 +181,43 @@ describe('buildInvestmentEntry', () => {
     expect(result.entry.ticker).toBe('BTC');
   });
 });
+
+describe('manual purchase price for CEDEARs', () => {
+  it('loads 22 MSTR CEDEARs in pesos from the actual broker price without requiring any quote API', async () => {
+    const result = await buildInvestmentEntry({
+      mode: 'units', amountRaw: '', unitsRaw: '22',
+      manualUnitPriceRaw: '4760', manualPriceCurrency: 'ARS',
+      amountCurrency: 'ARS', month: '2026-12', asset: 'CEDEAR',
+      platform: 'Balanz', category: 'MSTR', note: '',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entry).toMatchObject({
+      ticker: 'MSTR', asset:'CEDEAR',
+      estimatedUnits:22, amount:104720, amountCurrency:'ARS',
+      buyPrice:4760, buyCurrency:'ARS',
+      buySnapshot:{source:'manual',currency:'ARS',ticker:'MSTR'},
+    });
+  });
+
+  it('keeps the original currency for US shares bought at a manually entered USD price', async () => {
+    const result=await buildInvestmentEntry({
+      mode:'units',amountRaw:'',unitsRaw:'2',manualUnitPriceRaw:'153.75',
+      manualPriceCurrency:'USD',month:'2026-12',asset:'ETF',
+      platform:'Balanz',category:'MSTR',note:'',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entry.amount).toBe(307.5);
+    expect(result.entry.amountCurrency).toBe('USD');
+  });
+
+  it('rejects invalid user prices without creating a new investment', async () => {
+    const result=await buildInvestmentEntry({
+      mode:'units',amountRaw:'',unitsRaw:'22',manualUnitPriceRaw:'abc',
+      manualPriceCurrency:'ARS',month:'2026-12',asset:'CEDEAR',
+      platform:'Balanz',category:'MSTR',note:'',
+    });
+    expect(result).toMatchObject({ok:false});
+  });
+});
