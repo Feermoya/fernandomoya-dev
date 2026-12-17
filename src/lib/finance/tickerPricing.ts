@@ -54,7 +54,9 @@ export function toYahooMarketSymbol(ticker: string): string {
   const sym = ticker.trim().toUpperCase();
   if (!sym) return '';
   if (isCryptoTicker(sym)) return toYahooCryptoSymbol(sym);
-  // Yahoo usa BRK-B para acciones clase B, no BRK.B.
+  // Los CEDEARs cotizan en Yahoo con sufijo .BA, que no debe alterarse.
+  if (sym.endsWith('.BA')) return sym;
+  // Para acciones estadounidenses clase B, Yahoo usa BRK-B.
   return sym.replace(/\./g, '-');
 }
 
@@ -71,4 +73,10 @@ export const CRYPTO_LOGO_FALLBACKS: Record<string, string> = {
 export function getCryptoLogoFallbackUrl(ticker: string): string | undefined {
   const base = ticker.trim().toUpperCase().replace(/-USD$/, '');
   return CRYPTO_LOGO_FALLBACKS[base];
+}
+
+// La cotización argentina representa UN CEDEAR, no una acción de EE. UU.
+export function toYahooBuenosAiresSymbol(ticker: string): string {
+  const normalized = ticker.trim().toUpperCase();
+  return normalized.endsWith('.BA') ? normalized : `${normalized}.BA`;
 }

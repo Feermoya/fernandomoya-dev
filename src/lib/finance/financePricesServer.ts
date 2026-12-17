@@ -6,7 +6,7 @@ import {
   parseGoogleFinancePrice,
 } from './googleFinanceParse';
 import type { FinancePrice } from './financePrices';
-import { isCryptoTicker, getCryptoLogoFallbackUrl } from './tickerPricing';
+import { isCryptoTicker, getCryptoLogoFallbackUrl, toYahooBuenosAiresSymbol } from './tickerPricing';
 import { fetchBinanceCryptoPrice } from './binanceMarket';
 import {
   buildYahooChartUrl,
@@ -163,17 +163,43 @@ async function fetchYahooMarketPrice(ticker: string, fetchedAt: string): Promise
   }
 }
 
+/**
+ * Los activos tradicionales registrados en Foco se operan en Argentina.
+ * No sustituir jamás el precio de un CEDEAR en ARS por el de su
+ * acción subyacente en USD, aunque compartan el mismo ticker.
+ */
 async function fetchTickerPrice(ticker: string, fetchedAt: string): Promise<FinancePrice> {
   if (isCryptoTicker(ticker)) {
     return (await fetchBinanceCryptoPrice(ticker, fetchedAt))
       ?? fetchYahooMarketPrice(ticker, fetchedAt);
   }
-  const bcba = await fetchGoogleBcbaPrice(ticker, fetchedAt);
-  if (bcba.price > 0 && bcba.source !== 'missing') return bcba;
-  // Fallback Yahoo (acciones/ETFs USD u otros no listados en BCBA).
-  const yahoo = await fetchYahooMarketPrice(ticker, fetchedAt);
-  if (yahoo.price > 0 && yahoo.source !== 'missing') return yahoo;
-  return bcba.error ? bcba : yahoo;
+
+  const localSymbol = toYahooBuenosAiresSymbol(ticker);
+  const local = await fetchYahooMarketPrice(localSymbol, fetchedAt);
+
+  if (local.price > 0 && local.currency?.toUpperCase() === 'ARS') {
+    return {
+      ...local,
+      ticker,
+      exchange: 'BCBA',
+      currency: 'ARS',
+    };
+  }
+
+  // Google Finance BCBA también es argentino. Nunca buscar MSTR sin .BA
+  // en Yahoo: ese símbolo representa la acción estadounidense en dólares.
+  const bcba = await fetchGoogleBcbaPrice(ticker.replace(/\.BA$/i, ''), fetchedAt);
+  if (bcba.price > 0 && bcba.currency === 'ARS') {
+    return { ...bcba, ticker };
+  }
+
+  return missingPrice(
+    ticker, 'BCBA',
+    buildYahooFinanceQuoteUrl(localSymbol),
+    fetchedAt,
+    'Sin cotización argentina disponible. Ingresá el precio por nominal de tu comprobante.',
+    'ARS',
+  );
 }
 
 export async function buildFinancePricesResponse(rawTickers: string): Promise<FinancePricesApiResponse> {
