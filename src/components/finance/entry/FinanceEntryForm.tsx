@@ -77,6 +77,9 @@ export function FinanceEntryForm({
   const [priceLoading, setPriceLoading] = useState(false);
   const [livePrice, setLivePrice] = useState<FinancePrice | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
+  const [useManualPrice, setUseManualPrice] = useState(false);
+  const [manualUnitPrice, setManualUnitPrice] = useState('');
+  const [manualPriceCurrency, setManualPriceCurrency] = useState<EntryAmountCurrency>('ARS');
   const isCrypto = asset === 'CRYPTO' || asset === 'BTC';
 
   useEffect(() => {
@@ -89,9 +92,10 @@ export function FinanceEntryForm({
       Boolean(units.trim()) ||
       Boolean(cryptoActualUnits.trim()) ||
       Boolean(note.trim()) ||
-      Boolean(category.trim());
+      Boolean(category.trim()) ||
+      (useManualPrice && Boolean(manualUnitPrice.trim()));
     onDirtyChange?.(dirty);
-  }, [amount, units, cryptoActualUnits, note, category, onDirtyChange]);
+  }, [amount, units, cryptoActualUnits, note, category, useManualPrice, manualUnitPrice, onDirtyChange]);
 
   const tickerHint = useMemo(() => {
     const raw = category.trim().toUpperCase();
@@ -100,7 +104,7 @@ export function FinanceEntryForm({
   }, [category]);
 
   useEffect(() => {
-    if ((mode !== 'units' && !isCrypto) || !tickerHint) {
+    if ((mode !== 'units' && !isCrypto) || !tickerHint || (useManualPrice && !isCrypto)) {
       setLivePrice(null);
       setPriceLoading(false);
       setPriceError(null);
@@ -128,7 +132,7 @@ export function FinanceEntryForm({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [mode, tickerHint, isCrypto]);
+  }, [mode, tickerHint, isCrypto, useManualPrice]);
 
   const lastSameMonth = entries
     .filter(
@@ -144,10 +148,14 @@ export function FinanceEntryForm({
   const hiddenPendingCount = Math.max(0, pendingLabels.length - MAX_PENDING_CHIPS);
 
   const unitsNum = parsePositiveNumber(units);
-  const priceCurrency = (livePrice?.currency ?? 'ARS').toUpperCase() === 'USD' ? 'USD' : 'ARS';
+  const manualPrice = useManualPrice && !isCrypto ? parsePositiveNumber(manualUnitPrice) : null;
+  const activeUnitPrice = useManualPrice && !isCrypto ? manualPrice : livePrice?.price;
+  const priceCurrency = useManualPrice && !isCrypto
+    ? manualPriceCurrency
+    : (livePrice?.currency ?? 'ARS').toUpperCase() === 'USD' ? 'USD' : 'ARS';
   const previewAmount =
-    mode === 'units' && unitsNum && livePrice && livePrice.price > 0
-      ? amountFromUnits(unitsNum, livePrice.price, priceCurrency)
+    mode === 'units' && unitsNum && activeUnitPrice && activeUnitPrice > 0
+      ? amountFromUnits(unitsNum, activeUnitPrice, priceCurrency)
       : null;
 
   const cryptoEstimatedQuantity = amountCurrency === 'USD' && livePrice?.price && parsePositiveNumber(amount)
@@ -185,6 +193,8 @@ export function FinanceEntryForm({
         category,
         note,
         cachedPrice: livePrice,
+        manualUnitPriceRaw: mode === 'units' && useManualPrice && !isCrypto ? manualUnitPrice : undefined,
+        manualPriceCurrency,
       });
 
       if (!result.ok) {
@@ -397,41 +407,79 @@ export function FinanceEntryForm({
               ))}
             </div>
 
-            <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5">
-              {priceLoading ? (
-                <p className="text-xs font-semibold text-slate-500">Consultando precio…</p>
-              ) : livePrice && livePrice.price > 0 ? (
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-slate-700">
-                    {tickerHint} · {formatFinancePrice(livePrice.price, livePrice.currency ?? 'ARS')}
-                    {livePrice.changePercent != null ? (
-                      <span
-                        className={`ml-1.5 tabular-nums ${
-                          livePrice.changePercent >= 0 ? 'text-emerald-600' : 'text-red-600'
-                        }`}
-                      >
-                        {livePrice.changePercent >= 0 ? '+' : ''}
-                        {livePrice.changePercent.toFixed(1)}% hoy
-                      </span>
-                    ) : null}
-                  </p>
-                  {previewAmount != null ? (
-                    <p className="text-sm font-bold tabular-nums text-slate-900">
-                      {formatUnits(unitsNum ?? 0)} × precio ≈{' '}
-                      {formatEntryAmount(previewAmount, priceCurrency)}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] font-medium text-slate-500">
-                      Indicá nominales para ver el monto.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs font-semibold text-amber-700">
-                  {priceError ?? 'Escribí un ticker para obtener el precio.'}
+            {!isCrypto ? (
+              <button type="button" onClick={() => {
+                setUseManualPrice(value => !value);
+                setManualPriceCurrency('ARS');
+              }} disabled={submitting}
+                className="mt-2 min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 text-left text-xs font-bold text-blue-800 hover:bg-blue-100">
+                {useManualPrice ? 'Usar cotización automática' : 'Ingresar precio real por nominal (ARS o USD)'}
+              </button>
+            ) : null}
+
+            {useManualPrice && !isCrypto ? (
+              <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                <p className="text-[11px] font-semibold text-emerald-950">
+                  Usá el precio que figura en tu comprobante. No se calcula ningún tipo de cambio.
                 </p>
-              )}
-            </div>
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_110px] gap-2">
+                  <label className="min-w-0">
+                    <span className="finance-label">Precio por nominal</span>
+                    <input type="text" inputMode="decimal" value={manualUnitPrice}
+                      onChange={e => setManualUnitPrice(e.target.value)}
+                      placeholder="Ej. 4760" autoComplete="off"
+                      className="finance-input-mobile mt-1 min-h-[48px] w-full rounded-xl px-3 text-sm font-bold"
+                      disabled={submitting} required />
+                  </label>
+                  <label>
+                    <span className="finance-label">Moneda</span>
+                    <select value={manualPriceCurrency} onChange={e => setManualPriceCurrency(e.target.value as EntryAmountCurrency)}
+                      disabled={submitting}
+                      className="finance-input-mobile mt-1 min-h-[48px] w-full rounded-xl px-2 text-sm font-bold">
+                      <option value="ARS">ARS</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </label>
+                </div>
+                {previewAmount != null ? (
+                  <p className="mt-2 text-sm font-extrabold tabular-nums text-emerald-900">
+                    {formatUnits(unitsNum ?? 0)} nominales × {formatFinancePrice(manualPrice!, manualPriceCurrency)}
+                    {' '}≈ {formatEntryAmount(previewAmount, manualPriceCurrency)}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5">
+                {priceLoading ? (
+                  <p className="text-xs font-semibold text-slate-500">Consultando precio…</p>
+                ) : livePrice && livePrice.price > 0 ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-slate-700">
+                      {tickerHint} · {formatFinancePrice(livePrice.price, livePrice.currency ?? 'ARS')}
+                      {' '}({livePrice.currency === 'ARS' ? 'CEDEAR / BCBA' : 'acción o ETF en USD'})
+                    </p>
+                    {livePrice.currency === 'USD' && !isCrypto ? (
+                      <p className="text-[11px] font-medium leading-relaxed text-amber-800">
+                        Si compraste el CEDEAR en pesos, ingresá el precio por nominal de tu comprobante.
+                      </p>
+                    ) : null}
+                    {previewAmount != null ? (
+                      <p className="text-sm font-bold tabular-nums text-slate-900">
+                        {formatUnits(unitsNum ?? 0)} × precio ≈{' '}
+                        {formatEntryAmount(previewAmount, priceCurrency)}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-medium text-slate-500">Indicá nominales para ver el monto.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs font-semibold text-amber-700">
+                    {priceError ?? 'Escribí un ticker para obtener el precio.'}
+                    {' '}Podés ingresar el precio por nominal manualmente.
+                  </p>
+                )}
+              </div>
+            )}
           </>
         )}
 

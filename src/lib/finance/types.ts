@@ -30,7 +30,7 @@ export type FinanceEntryMarketSnapshot = {
   ticker: string;
   price: number;
   currency: string;
-  source: 'google-finance' | 'yahoo-finance' | 'binance' | 'fallback' | 'missing';
+  source: 'google-finance' | 'yahoo-finance' | 'binance' | 'manual' | 'fallback' | 'missing';
   fetchedAt: string;
   exchange?: string;
   url?: string;

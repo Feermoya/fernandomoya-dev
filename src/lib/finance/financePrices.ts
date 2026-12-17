@@ -1,4 +1,4 @@
-export type FinancePriceSource = 'google-finance' | 'yahoo-finance' | 'binance' | 'fallback' | 'missing';
+export type FinancePriceSource = 'google-finance' | 'yahoo-finance' | 'binance' | 'manual' | 'fallback' | 'missing';
 
 export type FinancePrice = {
   ticker: string;

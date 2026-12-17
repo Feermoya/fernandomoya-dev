@@ -32,6 +32,9 @@ export type BuildInvestmentEntryInput = {
   note: string;
   /** Precio ya consultado en UI (evita doble fetch si está fresco). */
   cachedPrice?: FinancePrice | null;
+  /** Precio real por nominal ingresado desde el comprobante, sin consultar cotizaciones. */
+  manualUnitPriceRaw?: string;
+  manualPriceCurrency?: EntryAmountCurrency;
 };
 
 export type BuildInvestmentEntryResult =
@@ -87,9 +90,25 @@ export async function buildInvestmentEntry(
   if (ticker) draft.ticker = ticker;
 
   const quoteTicker = ticker && isCrypto ? `${ticker}-USD` : ticker;
-  let priceRow: FinancePrice | undefined =
-    input.cachedPrice && input.cachedPrice.price > 0 &&
-    input.cachedPrice.ticker.replace(/-USD$/, '') === ticker
+  const manualRaw = input.mode === 'units' ? input.manualUnitPriceRaw?.trim() : undefined;
+  const hasManualPrice = Boolean(manualRaw);
+  const manualPrice = hasManualPrice ? parsePositiveNumber(manualRaw!) : null;
+  if (hasManualPrice && manualPrice == null) {
+    return { ok: false, error: 'Ingresá un precio por nominal válido.' };
+  }
+
+  let priceRow: FinancePrice | undefined = hasManualPrice && ticker
+    ? {
+        ticker: quoteTicker!,
+        price: manualPrice!,
+        currency: normalizeAmountCurrency(input.manualPriceCurrency),
+        exchange: 'Manual',
+        source: 'manual',
+        fetchedAt: new Date().toISOString(),
+        url: '',
+      }
+    : input.cachedPrice && input.cachedPrice.price > 0 &&
+      input.cachedPrice.ticker.replace(/-USD$/, '') === ticker
       ? input.cachedPrice : undefined;
 
   if (ticker && !priceRow) {
