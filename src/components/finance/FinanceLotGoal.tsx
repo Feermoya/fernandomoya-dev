@@ -51,7 +51,8 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
       if (cancelled) return;
       setPrices(quotes.prices);
       setFetchedAt(quotes.fetchedAt);
-      const rate = exchange?.venta;
+      // La planilla usa la referencia MEP compra; no es un precio ejecutable.
+      const rate = exchange?.compra;
       setMep(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? rate : null);
       setLoading(false);
     };
@@ -98,7 +99,7 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
       <div className="h-2 rounded-full bg-emerald-50" role="progressbar" aria-label="Primera etapa" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(milestonePercent)}><div className="h-full rounded-full bg-emerald-600 transition-[width] duration-700 motion-reduce:transition-none" style={{ width: milestonePercent + '%' }} /></div>
       <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">IBIT · Balanz</p><p className="mt-1 text-base font-extrabold text-slate-900">{usd(value.ibitUsd)}</p></div>
       <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Binance</p><p className="mt-1 text-base font-extrabold text-slate-900">{usd(value.binanceUsd)}</p></div></div>
-      <div className="flex items-start justify-between gap-3"><p className="text-xs leading-relaxed text-slate-600">Saldos al {goal.balanceDate.split('-').reverse().join('/')} + movimientos nuevos de IBIT. Binance se actualiza por cotización, no por saldo. {loading ? 'Actualizando precios…' : value.incomplete ? 'Faltan datos de valoración.' : value.estimated ? 'Se usan referencias guardadas si una fuente no responde.' : fetchedAt ? 'Cotizaciones consultadas: ' + new Date(fetchedAt).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) + '.' : ''} Valor estimado (MEP y USDT); no es dinero asegurado.</p>
+      <div className="flex items-start justify-between gap-3"><p className="text-xs leading-relaxed text-slate-600">Saldos al {goal.balanceDate.split('-').reverse().join('/')} + movimientos nuevos de IBIT. Binance se actualiza por cotización, no por saldo. {loading ? 'Actualizando precios…' : value.incomplete ? 'Faltan datos de valoración.' : value.estimated ? 'Se usan referencias guardadas si una fuente no responde.' : fetchedAt ? 'Cotizaciones consultadas: ' + new Date(fetchedAt).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) + '.' : ''} Valor estimado (Dólar MEP compra y USDT); no es un precio ejecutable ni dinero asegurado.</p>
         <button type="button" disabled={loading} onClick={() => setReload(n => n + 1)} aria-label="Actualizar cotizaciones del objetivo" className="shrink-0 rounded-xl border border-slate-200 p-2.5 text-slate-600 disabled:opacity-40"><RefreshCw size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} /></button>
       </div>
     </div> : null}
