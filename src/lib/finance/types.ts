@@ -174,6 +174,8 @@ export type FinanceState = {
   bitcoin?: FinanceBitcoinModule;
   /** Última corrida del monitor automático (no destructivo). */
   monitorStatus?: FinanceMonitorStatus;
+  /** Meta privada de lote con saldos de referencia; no altera cartera ni movimientos. */
+  lotGoal?: import('./lotGoal').LotGoal;
 };
 
 export type MonthlyLevelResult = {

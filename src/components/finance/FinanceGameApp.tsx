@@ -12,6 +12,7 @@ import {
   markMonthManuallyChanged,
 } from '@/lib/finance/monthNavigation';
 import { FinanceDashboard } from '@/components/finance/FinanceDashboard';
+import { FinanceLotGoal } from '@/components/finance/FinanceLotGoal';
 import { FinanceOverviewPanel } from '@/components/finance/FinanceOverviewPanel';
 import { FinanceConcentrationPanel } from '@/components/finance/FinanceConcentrationPanel';
 import { FinanceTickerHistoryPanel } from '@/components/finance/FinanceTickerHistoryPanel';
@@ -330,6 +331,9 @@ export default function FinanceGameApp({ userId, email, onSignOut }: FinanceGame
             ) : null}
 
             <main className="finance-page-grid" inert={!canWrite} aria-busy={!cloudReady}>
+              <div className="order-0 min-w-0 lg:col-span-2">
+                <FinanceLotGoal goal={state.lotGoal} entries={state.entries} onChange={(lotGoal) => persist(prev => ({ ...prev, lotGoal }))} />
+              </div>
               <section
                 id="dashboard-financiero"
                 className="order-1 scroll-mt-20 lg:col-span-2 lg:order-none"
