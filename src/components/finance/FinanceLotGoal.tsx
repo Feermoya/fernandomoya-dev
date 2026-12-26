@@ -34,8 +34,6 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
   const [error, setError] = useState('');
   const [prices, setPrices] = useState<FinancePricesMap>({});
   const [mep, setMep] = useState<number | null>(null);
-  const [wideMepSpread, setWideMepSpread] = useState(false);
-  const [fetchedAt, setFetchedAt] = useState('');
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   const tickers = goal ? ['IBIT', ...goal.coins.filter(c => c.ticker !== 'USDT' && c.quantity > 0).map(c => c.ticker + '-USD')].join(',') : '';
@@ -51,11 +49,8 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
       ]);
       if (cancelled) return;
       setPrices(quotes.prices);
-      setFetchedAt(quotes.fetchedAt);
       // La planilla usa la referencia MEP compra; no es un precio ejecutable.
       const rate = exchange?.compra;
-      const sale = exchange?.venta;
-      setWideMepSpread(typeof rate === 'number' && rate > 0 && typeof sale === 'number' && sale / rate > 1.05);
       setMep(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? rate : null);
       setLoading(false);
     };
@@ -82,9 +77,12 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
             <h2 className="text-xl font-extrabold leading-tight">Mi lote propio</h2>
             <p className="mt-1 text-xs text-emerald-100">Un lugar para disfrutar. Mendoza.</p></div>
         </div>
-        <button type="button" onClick={startEdit} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-semibold hover:bg-white/20">
-          <Pencil size={15} aria-hidden /> {goal ? 'Editar objetivo' : 'Configurar objetivo'}
-        </button>
+        <div className="flex items-center gap-2">
+          {goal ? <button type="button" disabled={loading} onClick={() => setReload(n => n + 1)} aria-label="Actualizar cotizaciones del objetivo" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40"><RefreshCw size={16} aria-hidden className={loading ? 'animate-spin motion-reduce:animate-none' : ''} /></button> : null}
+          <button type="button" onClick={startEdit} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-semibold hover:bg-white/20">
+            <Pencil size={15} aria-hidden /> {goal ? 'Editar objetivo' : 'Configurar objetivo'}
+          </button>
+        </div>
       </div>
       {goal && value ? <div className="mt-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -102,9 +100,6 @@ export function FinanceLotGoal({ goal: raw, entries, onChange }: Props) {
       <div className="h-2 rounded-full bg-emerald-50" role="progressbar" aria-label="Primera etapa" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(milestonePercent)}><div className="h-full rounded-full bg-emerald-600 transition-[width] duration-700 motion-reduce:transition-none" style={{ width: milestonePercent + '%' }} /></div>
       <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">IBIT · Balanz</p><p className="mt-1 text-base font-extrabold text-slate-900">{usd(value.ibitUsd)}</p></div>
       <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Binance</p><p className="mt-1 text-base font-extrabold text-slate-900">{usd(value.binanceUsd)}</p></div></div>
-      <div className="flex items-start justify-between gap-3"><p className="text-xs leading-relaxed text-slate-600">Saldos al {goal.balanceDate.split('-').reverse().join('/')} + movimientos nuevos de IBIT. Binance se actualiza por cotización, no por saldo. {loading ? 'Actualizando precios…' : value.incomplete ? 'Faltan datos de valoración.' : value.estimated ? 'Se usan referencias guardadas si una fuente no responde.' : fetchedAt ? 'Cotizaciones consultadas: ' + new Date(fetchedAt).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) + '.' : ''} Valor estimado (Dólar MEP compra y USDT); no es un precio ejecutable ni dinero asegurado. {wideMepSpread ? 'La brecha del MEP supera el 5%: verificá el tipo de cambio antes de convertir.' : ''}</p>
-        <button type="button" disabled={loading} onClick={() => setReload(n => n + 1)} aria-label="Actualizar cotizaciones del objetivo" className="shrink-0 rounded-xl border border-slate-200 p-2.5 text-slate-600 disabled:opacity-40"><RefreshCw size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} /></button>
-      </div>
     </div> : null}
     {editing ? <form className="space-y-4 border-t border-emerald-100 px-5 py-5 sm:px-7" onSubmit={e => {
       e.preventDefault(); const next = fromDraft(draft); if (!next) { setError('Revisá los montos, la fecha y las filas de Binance. Un símbolo por fila, sin separadores de miles.'); return; }
